@@ -156,7 +156,7 @@ private fun BarChart(bars: List<Bar>, axis: List<String> = listOf(bars.first().n
     var picked by remember(bars) { mutableStateOf<Int?>(null) }
     val shown = picked ?: bars.indices.maxBy { bars[it].value }
     val bar = bars[shown]
-    Txt("${bar.name}  ${spokenDuration(bar.value)}，${bar.plays} 首次", T.small, T.c.sub)
+    Txt("${bar.name}  ${spokenDuration(bar.value)}，播放 ${bar.plays} 次", T.small, T.c.sub)
     Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth().height(120.dp), Arrangement.spacedBy(2.dp), Alignment.Bottom) {
         bars.forEachIndexed { i, it ->

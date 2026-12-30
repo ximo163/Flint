@@ -1,5 +1,6 @@
 package app.flint.ui
 
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flint.R
 import app.flint.app
@@ -57,6 +61,9 @@ fun Sheets() {
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         containerColor = T.c.bg,
     ) {
+        // 弹层有自己的窗口，不关掉的话系统会在它的导航栏后面垫一块白
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect { if (Build.VERSION.SDK_INT >= 29) window?.isNavigationBarContrastEnforced = false }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().imePadding().padding(bottom = 12.dp)) {
             when (sheet) {
                 is Sheet.SongMenu -> SongMenu(sheet.song)
@@ -121,7 +128,7 @@ private fun SongMenu(song: Song) {
         if (song.albumId.isNotEmpty()) MenuItem(R.drawable.ic_queue, "看专辑", song.album) {
             nav.open(Screen.AlbumSongs(Album(song.albumId, song.album, song.albumArtist, song.year)))
         }
-        if (song.artistId.isNotEmpty()) MenuItem(R.drawable.ic_search, "看歌手", song.artist) { nav.open(Screen.ArtistSongs(Artist(song.artistId, song.artist))) }
+        if (song.artistId.isNotEmpty()) MenuItem(R.drawable.ic_person, "看歌手", song.artist) { nav.open(Screen.ArtistSongs(Artist(song.artistId, song.artist))) }
         if (access?.canEdit == true) MenuItem(R.drawable.ic_edit, "改歌曲信息", "别人的收藏和歌单不受影响") { nav.sheet = Sheet.Edit(song) }
         if (access?.canDelete == true) MenuItem(R.drawable.ic_trash, "移到回收站") { deleting = true }
     }

@@ -137,7 +137,7 @@ private fun UploadRow(upload: UploadState) = Card {
     val status = when {
         upload.error != null -> upload.error
         upload.duplicate -> "${target}里已经有这首歌，没有重复保存"
-        upload.done -> "已传到$target，服务器正在入库"
+        upload.done -> "已传到$target，入库后就能听"
         upload.running -> "正在传到$target · ${(upload.progress * 100).toInt()}%"
         else -> "排队中，等网络或前面的歌"
     }

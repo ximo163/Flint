@@ -86,14 +86,14 @@ fun Shell() {
                 }
             }
 
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to T.c.bg.copy(alpha = 0f), 0.35f to T.c.bg.copy(alpha = 0.92f), 1f to T.c.bg))
-                    .navigationBarsPadding(),
-            ) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 if (!nav.playerOpen) SnackbarHost(snackbar)
-                AnimatedVisibility(player.song != null) { MiniPlayer(player) }
-                TabBar(nav)
+                // 播放栏浮在渐隐的内容上，导航后面是实底，列表的字不会透上来
+                Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(T.c.bg.copy(alpha = 0f), T.c.bg)))) {
+                    Spacer(Modifier.height(20.dp))
+                    AnimatedVisibility(player.song != null) { MiniPlayer(player) }
+                }
+                Box(Modifier.background(T.c.bg).navigationBarsPadding()) { TabBar(nav) }
             }
 
             AnimatedVisibility(nav.playerOpen && player.song != null, enter = slideInVertically { it }, exit = slideOutVertically { it }) {

@@ -1,7 +1,6 @@
 package app.flint
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -44,8 +43,8 @@ class FlowTest {
     fun open() {
         // 播放进度一直在动，界面永远不会空闲，不必等满默认的 10 秒
         Configurator.getInstance().waitForIdleTimeout = 300
-        val intent = checkNotNull(context.packageManager.getLaunchIntentForPackage(pkg)) { "没装 $pkg" }
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+        // 用命令启动：应用之间互相看不见，拿不到 release 包的启动方式
+        device.executeShellCommand("am start -W --activity-clear-task --activity-new-task -n $pkg/app.flint.MainActivity")
         assertTrue(device.wait(Until.hasObject(By.pkg(pkg)), 15_000))
     }
 
@@ -124,12 +123,13 @@ class FlowTest {
         type(2, "flint123")
         tapExact("登录")
         see("最近添加", 30_000)
-        see("晨光", 30_000)
+        see("随便听听")
         shot("02-home")
     }
 
     @Test
     fun b_播放() {
+        tab("曲库")
         tap("晨光")
         awaitPlaying()
         see("暂停")
@@ -288,6 +288,7 @@ class FlowTest {
             see("最近添加")
             shot("23-dark-home")
             if (find(listOf(By.desc("下一首")), 3_000) == null) {
+                tab("曲库")
                 tap("晨光")
                 awaitPlaying()
             }
