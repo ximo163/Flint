@@ -1,0 +1,99 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", LICENSE]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 测试时用哪个版本的服务端
+  SERVER_REPO: ximo163/navidrome-fix
+  SERVER_REF: feat/user-music
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: 合成测试歌曲
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p app/src/androidTest/assets
+          bash scripts/make_music.sh music app/src/androidTest/assets/upload.mp3
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: music, path: music }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: app/build/reports
+
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SERVER_REPO }}
+          ref: ${{ env.SERVER_REF }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: 编译服务端（不带网页界面）
+        run: |
+          mkdir -p ui/build && echo '<html></html>' > ui/build/index.html
+          go build -tags netgo,sqlite_fts5 -o navidrome .
+      - uses: actions/upload-artifact@v4
+        with: { name: server, path: navidrome }
+
+  emulator:
+    needs: [build, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: app/build/outputs/apk }
+      - uses: actions/download-artifact@v4
+        with: { name: music, path: music }
+      - uses: actions/download-artifact@v4
+        with: { name: server, path: bin }
+      - run: bash scripts/ci_server.sh bin/navidrome music
+      - name: 开启 KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/ci_emulator.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots

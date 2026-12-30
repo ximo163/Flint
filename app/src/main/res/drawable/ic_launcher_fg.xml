@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 燧石敲出的火花，同时是一个播放三角 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF5A2C" android:pathData="M44,36 L74,54 L44,72 L51,54 Z" />
+    <path android:fillColor="#FFB199" android:pathData="M36,45 L40,54 L36,63 L33.5,54 Z" />
+</vector>

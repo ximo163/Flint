@@ -1,0 +1,312 @@
+package app.flint
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+import java.util.regex.Pattern
+
+/**
+ * 像用户一样操作界面，连的是真实的服务端（见 scripts/ci_server.sh）。每一步截图。
+ * 用 -e pkg app.flint 可以测压缩过的 release 包；按名字顺序执行，后面的用例接着前面的状态。
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class FlowTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val args = InstrumentationRegistry.getArguments()
+    private val context: Context = instrumentation.targetContext
+    private val device = UiDevice.getInstance(instrumentation)
+    private val pkg = args.getString("pkg") ?: context.packageName
+    private val server = args.getString("server") ?: "http://10.0.2.2:4533"
+    private val inProcess = pkg == context.packageName
+    private val shots = File(context.getExternalFilesDir(null), if (inProcess) "shots" else "shots-release").apply { mkdirs() }
+
+    @Before
+    fun open() {
+        // 播放进度一直在动，界面永远不会空闲，不必等满默认的 10 秒
+        Configurator.getInstance().waitForIdleTimeout = 300
+        val intent = checkNotNull(context.packageManager.getLaunchIntentForPackage(pkg)) { "没装 $pkg" }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue(device.wait(Until.hasObject(By.pkg(pkg)), 15_000))
+    }
+
+    @After
+    fun last() {
+        device.takeScreenshot(File(shots, "99-last.png")) // 失败时用来看停在哪里
+    }
+
+    private fun shot(name: String) {
+        Thread.sleep(900)
+        device.takeScreenshot(File(shots, "$name.png"))
+    }
+
+    private fun containing(text: String): Pattern = Pattern.compile(".*" + Pattern.quote(text) + ".*", Pattern.DOTALL)
+
+    private fun find(selectors: List<BySelector>, timeout: Long): UiObject2? {
+        val end = System.currentTimeMillis() + timeout
+        do {
+            selectors.forEach { s -> device.findObject(s.pkg(pkg))?.let { return it } }
+            Thread.sleep(150)
+        } while (System.currentTimeMillis() < end)
+        return null
+    }
+
+    /** 按看得见的文字或图标的说明找。先找完全一致的，再找包含的。 */
+    private fun see(text: String, timeout: Long = 20_000): UiObject2 {
+        val found = find(listOf(By.text(text), By.desc(text), By.text(containing(text)), By.desc(containing(text))), timeout)
+        assertNotNull("界面上没有「$text」", found)
+        return found!!
+    }
+
+    private fun gone(text: String) {
+        assertTrue("「$text」一直没消失", device.wait(Until.gone(By.pkg(pkg).text(containing(text))), 20_000))
+    }
+
+    private fun tap(text: String) = see(text).click()
+    private fun tapExact(text: String) = checkNotNull(find(listOf(By.text(text), By.desc(text)), 20_000)) { "界面上没有「$text」" }.click()
+
+    private fun type(index: Int, text: String) {
+        device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 10_000)
+        device.findObjects(By.clazz("android.widget.EditText"))[index].text = text
+    }
+
+    private fun tab(name: String) {
+        checkNotNull(device.wait(Until.findObjects(By.pkg(pkg).text(name)), 10_000)).maxBy { it.visibleBounds.top }.click()
+        Thread.sleep(600)
+    }
+
+    private fun playing() = device.executeShellCommand("dumpsys media_session").contains(Regex("state=PLAYING|state=3"))
+
+    private fun awaitPlaying() {
+        repeat(60) {
+            if (playing()) return
+            Thread.sleep(250)
+        }
+        error("20 秒内没有开始播放")
+    }
+
+    /** 播放栏上除按钮以外的地方都能打开播放页。 */
+    private fun openPlayer() {
+        val next = see("下一首").visibleBounds
+        device.click(device.displayWidth / 3, next.centerY())
+        see("收起")
+    }
+
+    @Test
+    fun a_登录() {
+        see("连上你的")
+        type(0, server)
+        type(1, "admin")
+        type(2, "wrong")
+        device.pressBack()
+        shot("01-login")
+        tapExact("登录")
+        see("用户名或密码不对")
+        type(2, "flint123")
+        device.pressBack()
+        tapExact("登录")
+        see("最近添加", 30_000)
+        see("晨光", 30_000)
+        shot("02-home")
+    }
+
+    @Test
+    fun b_播放() {
+        tap("晨光")
+        awaitPlaying()
+        see("暂停")
+        shot("03-mini-player")
+        openPlayer()
+        shot("04-now-playing")
+        tapExact("歌词")
+        see("第一缕光落在窗台上")
+        Thread.sleep(6_000)
+        shot("05-lyrics")
+        tapExact("封面")
+        tapExact("播放队列")
+        see("播放队列 ·")
+        shot("06-queue")
+        device.pressBack()
+        // 连续切歌，产生跳过记录
+        repeat(3) {
+            Thread.sleep(2_000)
+            tapExact("下一首")
+        }
+        awaitPlaying()
+        tapExact("暂停")
+        see("播放")
+    }
+
+    @Test
+    fun c_标签和收藏() {
+        tab("曲库")
+        see("歌曲")
+        shot("07-library")
+        tap("晨光 的更多操作")
+        see("下一首播放")
+        shot("08-song-menu")
+        tapExact("收藏")
+        tap("晨光 的更多操作")
+        see("取消收藏")
+        tapExact("标签")
+        see("新标签")
+        type(0, "跑步")
+        tapExact("添加标签")
+        see("跑步")
+        shot("09-labels")
+    }
+
+    @Test
+    fun d_曲库分类() {
+        tab("曲库")
+        tapExact("专辑")
+        see("清晨集")
+        shot("10-albums")
+        tap("清晨集")
+        see("全部播放")
+        shot("11-album")
+        device.pressBack()
+        tapExact("标签")
+        tap("跑步")
+        see("晨光")
+        shot("12-label")
+        device.pressBack()
+        tapExact("歌曲")
+        type(0, "海")
+        gone("晨光")
+        see("海")
+        shot("13-search")
+    }
+
+    @Test
+    fun e_改名后收藏还在() {
+        tab("曲库")
+        see("晨光")
+        tap("晨光 的更多操作")
+        tapExact("改歌曲信息")
+        see("歌名")
+        type(0, "晨光（改名）")
+        shot("14-edit")
+        device.pressBack()
+        tapExact("保存")
+        see("已保存", 60_000)
+        see("晨光（改名）")
+        tap("晨光（改名） 的更多操作")
+        see("取消收藏")
+        shot("15-renamed")
+    }
+
+    @Test
+    fun f_回收站() {
+        tab("曲库")
+        tap("暗涌 的更多操作")
+        see("看专辑")
+        val item = see("移到回收站")
+        item.click()
+        see("可以在")
+        checkNotNull(device.wait(Until.findObjects(By.pkg(pkg).text("移到回收站")), 5_000)).last().click()
+        see("已移到回收站")
+        tab("我的")
+        shot("16-me")
+        tap("回收站")
+        see("暗涌")
+        shot("17-trash")
+        tapExact("恢复 暗涌")
+        see("已恢复", 60_000)
+        see("回收站是空的")
+        device.pressBack()
+        tab("曲库")
+        see("暗涌")
+    }
+
+    @Test
+    fun g_上传() {
+        assumeTrue("文件选择器的界面各机型不同，直接交给应用上传", inProcess)
+        val song = File(context.cacheDir, "手机里的歌.mp3")
+        instrumentation.context.assets.open("upload.mp3").use { input -> song.outputStream().use(input::copyTo) }
+        tab("我的")
+        tap("上传歌曲")
+        see("只有你自己能听到")
+        instrumentation.runOnMainSync { context.app.uploads.add(listOf(Uri.fromFile(song)), personal = true) }
+        see("已传到我的库", 60_000)
+        shot("18-upload")
+        // 再传一次，不会重复保存
+        repeat(20) {
+            instrumentation.runOnMainSync { context.app.libraryChanged() }
+            Thread.sleep(500)
+        }
+        instrumentation.runOnMainSync { context.app.uploads.add(listOf(Uri.fromFile(song)), personal = true) }
+        see("已经有这首歌", 60_000)
+        device.pressBack()
+        tab("曲库")
+        type(0, "掌心")
+        see("掌心的温度")
+        shot("19-uploaded")
+    }
+
+    @Test
+    fun h_分析() {
+        tab("分析")
+        see("听完")
+        shot("20-stats")
+        see("常跳过")
+        device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 30)
+        see("什么时候听")
+        shot("21-stats-more")
+        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 4 / 5, 30)
+        tap("可能不喜欢")
+        see("次里跳过")
+        tapExact("选择")
+        tap("次里跳过")
+        see("已选 1 首")
+        shot("22-disliked")
+    }
+
+    @Test
+    fun i_深色() {
+        device.executeShellCommand("cmd uimode night yes")
+        try {
+            Thread.sleep(2_000)
+            tab("今天")
+            see("最近添加")
+            shot("23-dark-home")
+            if (find(listOf(By.desc("下一首")), 3_000) == null) {
+                tap("晨光")
+                awaitPlaying()
+            }
+            openPlayer()
+            shot("24-dark-playing")
+        } finally {
+            device.executeShellCommand("cmd uimode night no")
+        }
+    }
+
+    @Test
+    fun j_退出登录() {
+        tab("我的")
+        repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 20) }
+        tapExact("退出登录")
+        tapExact("退出")
+        see("连上你的")
+        assertNull("退出后不该还有播放栏", find(listOf(By.desc("下一首")), 1_000))
+    }
+}

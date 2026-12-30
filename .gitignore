@@ -1,0 +1,10 @@
+tmp
+.gradle/
+build/
+.idea/
+.kotlin/
+local.properties
+keystore.properties
+*.jks
+*.apk
+app/src/androidTest/assets/upload.mp3
