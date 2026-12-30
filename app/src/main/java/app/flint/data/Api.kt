@@ -322,7 +322,7 @@ class Api(private val session: Session, private val http: OkHttpClient) {
 
         /** 补全协议、去掉末尾斜杠；不像网址就返回 null。 */
         fun normalizeServer(input: String): String? {
-            val text = input.trim().trimEnd('/')
+            val text = input.trim()
             if (text.isEmpty()) return null
             val url = (if (text.contains("://")) text else "http://$text").toHttpUrlOrNull() ?: return null
             return url.newBuilder().query(null).fragment(null).build().toString().trimEnd('/')
