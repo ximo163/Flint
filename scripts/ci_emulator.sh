@@ -41,5 +41,6 @@ run release -e pkg app.flint -e class "app.flint.FlowTest#a_登录,app.flint.Flo
 
 adb pull /sdcard/Android/data/app.flint.debug/files/. shots/ || true
 adb logcat -d > shots/logcat.txt || true
+grep "FlowTest: 界面缓存过期" shots/logcat.txt || echo "没有出现界面缓存过期"
 cp server.log shots/ || true
 test -z "$FAILED"

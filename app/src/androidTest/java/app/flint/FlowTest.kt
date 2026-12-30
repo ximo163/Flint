@@ -2,6 +2,8 @@ package app.flint
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -10,14 +12,15 @@ import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
@@ -48,9 +51,17 @@ class FlowTest {
         assertTrue(device.wait(Until.hasObject(By.pkg(pkg)), 15_000))
     }
 
-    @After
-    fun last() {
-        device.takeScreenshot(File(shots, "99-last.png")) // 失败时用来看停在哪里
+    @get:Rule val test = TestName()
+
+    /**
+     * 等不到时先截图，再清掉界面信息的缓存重试一次。UiAutomator 偶尔拿着旧缓存，屏幕上已经变了它却看不见。
+     * 清完能找到就是工具的问题，记进日志；仍找不到才是应用的问题。
+     */
+    private fun <R> withFreshCache(what: String, attempt: () -> R?): R? {
+        attempt()?.let { return it }
+        device.takeScreenshot(File(shots, "miss-${test.methodName}-$what.png"))
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        return attempt()?.also { Log.w("FlowTest", "界面缓存过期：${test.methodName} $what") }
     }
 
     private fun shot(name: String) {
@@ -72,17 +83,21 @@ class FlowTest {
 
     /** 按看得见的文字或图标的说明找。先找完全一致的，再找包含的。 */
     private fun see(text: String, timeout: Long = 20_000): UiObject2 {
-        val found = find(listOf(By.text(text), By.desc(text), By.text(containing(text)), By.desc(containing(text))), timeout)
+        val found = withFreshCache(text) {
+            find(listOf(By.text(text), By.desc(text), By.text(containing(text)), By.desc(containing(text))), timeout)
+        }
         assertNotNull("界面上没有「$text」", found)
         return found!!
     }
 
     private fun gone(text: String) {
-        assertTrue("「$text」一直没消失", device.wait(Until.gone(By.pkg(pkg).text(containing(text))), 20_000))
+        val gone = withFreshCache("没消失-$text") { device.wait(Until.gone(By.pkg(pkg).text(containing(text))), 20_000).takeIf { it } }
+        assertNotNull("「$text」一直没消失", gone)
     }
 
     private fun tap(text: String) = see(text).click()
-    private fun tapExact(text: String) = checkNotNull(find(listOf(By.text(text), By.desc(text)), 20_000)) { "界面上没有「$text」" }.click()
+    private fun tapExact(text: String) =
+        checkNotNull(withFreshCache(text) { find(listOf(By.text(text), By.desc(text)), 20_000) }) { "界面上没有「$text」" }.click()
 
     private fun type(index: Int, text: String) {
         device.wait(Until.hasObject(By.clazz("android.widget.EditText")), 10_000)
