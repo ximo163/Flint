@@ -24,4 +24,6 @@
 测试在 GitHub Actions 上跑：单元测试、Lint，再启动真实的服务端和模拟器把主要功能走一遍。
 每次运行的截图在产物 `shots` 里，安装包在产物 `apk` 里。
 
-代码怎么组织、各处为什么这样做，见 [docs/design.md](docs/design.md)。
+- 产品规格：[specs/product.md](specs/product.md)
+- 架构：[docs/architecture.md](docs/architecture.md)
+- 构建、测试与发布：[docs/development.md](docs/development.md)

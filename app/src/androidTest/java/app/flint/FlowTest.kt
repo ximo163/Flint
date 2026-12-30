@@ -62,9 +62,10 @@ class FlowTest {
     private fun containing(text: String): Pattern = Pattern.compile(".*" + Pattern.quote(text) + ".*", Pattern.DOTALL)
 
     private fun find(selectors: List<BySelector>, timeout: Long): UiObject2? {
+        selectors.forEach { it.pkg(pkg) }
         val end = System.currentTimeMillis() + timeout
         do {
-            selectors.forEach { s -> device.findObject(s.pkg(pkg))?.let { return it } }
+            selectors.forEach { s -> device.findObject(s)?.let { return it } }
             Thread.sleep(150)
         } while (System.currentTimeMillis() < end)
         return null
@@ -117,12 +118,10 @@ class FlowTest {
         type(0, server)
         type(1, "admin")
         type(2, "wrong")
-        device.pressBack()
         shot("01-login")
         tapExact("登录")
         see("用户名或密码不对")
         type(2, "flint123")
-        device.pressBack()
         tapExact("登录")
         see("最近添加", 30_000)
         see("晨光", 30_000)
@@ -206,7 +205,6 @@ class FlowTest {
         see("歌名")
         type(0, "晨光（改名）")
         shot("14-edit")
-        device.pressBack()
         tapExact("保存")
         see("已保存", 60_000)
         see("晨光（改名）")
