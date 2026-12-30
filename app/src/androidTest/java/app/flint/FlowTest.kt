@@ -43,8 +43,8 @@ class FlowTest {
     fun open() {
         // 播放进度一直在动，界面永远不会空闲，不必等满默认的 10 秒
         Configurator.getInstance().waitForIdleTimeout = 300
-        // 用命令启动：应用之间互相看不见，拿不到 release 包的启动方式
-        device.executeShellCommand("am start -W --activity-clear-task --activity-new-task -n $pkg/app.flint.MainActivity")
+        // 用命令启动：应用之间互相看不见，拿不到 release 包的启动方式。标志位是“新任务 + 清空任务”
+        device.executeShellCommand("am start -W -f 0x10008000 -n $pkg/app.flint.MainActivity")
         assertTrue(device.wait(Until.hasObject(By.pkg(pkg)), 15_000))
     }
 
