@@ -18,7 +18,7 @@ concurrency:
 env:
   # 测试时用哪个版本的服务端
   SERVER_REPO: ximo163/navidrome-fix
-  SERVER_REF: master
+  SERVER_REF: feat/keep-favourites-files
 
 jobs:
   build:

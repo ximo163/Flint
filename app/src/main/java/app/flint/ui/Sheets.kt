@@ -47,6 +47,7 @@ import app.flint.data.Access
 import app.flint.data.Album
 import app.flint.data.ApiError
 import app.flint.data.Artist
+import app.flint.data.Library
 import app.flint.data.Song
 import app.flint.data.SongEdit
 import kotlinx.coroutines.launch
@@ -70,6 +71,8 @@ fun Sheets() {
                 is Sheet.Labels -> LabelPicker(sheet.songs)
                 is Sheet.Playlists -> PlaylistPicker(sheet.songs)
                 is Sheet.Edit -> EditSong(sheet.song)
+                is Sheet.FileMenu -> FileMenu(sheet)
+                is Sheet.DeleteFiles -> DeleteFiles(sheet)
                 Sheet.Queue -> QueueList()
             }
         }
@@ -77,7 +80,7 @@ fun Sheets() {
 }
 
 @Composable
-private fun MenuItem(icon: Int, text: String, detail: String = "", onClick: () -> Unit) = Row(
+fun MenuItem(icon: Int, text: String, detail: String = "", onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 13.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -96,12 +99,19 @@ private fun SongMenu(song: Song) {
     val stars by app.stars.collectAsStateWithLifecycle()
     val starred = stars[song.id] ?: song.starred
     var access by remember(song.id) { mutableStateOf<Access?>(null) }
+    var library by remember(song.id) { mutableStateOf<Library?>(null) }
     var deleting by remember { mutableStateOf(false) }
     LaunchedEffect(song.id) {
         access = try {
             app.api.access(song.id)
         } catch (_: ApiError) {
             Access()
+        }
+        // 歌曲信息可能是从队列来的旧信息，但音乐库不会变
+        library = try {
+            app.api.libraries().firstOrNull { it.id == song.libraryId }
+        } catch (_: ApiError) {
+            null
         }
     }
 
@@ -129,6 +139,10 @@ private fun SongMenu(song: Song) {
             nav.open(Screen.AlbumSongs(Album(song.albumId, song.album, song.albumArtist, song.year)))
         }
         if (song.artistId.isNotEmpty()) MenuItem(R.drawable.ic_person, "看歌手", song.artist) { nav.open(Screen.ArtistSongs(Artist(song.artistId, song.artist))) }
+        library?.let { lib ->
+            val folder = song.path.substringBeforeLast('/', "")
+            MenuItem(R.drawable.ic_folder, "看所在文件夹", folder) { nav.open(Screen.Files(lib.id, lib.title, folder)) }
+        }
         if (access?.canEdit == true) MenuItem(R.drawable.ic_edit, "改歌曲信息", "别人的收藏和歌单不受影响") { nav.sheet = Sheet.Edit(song) }
         if (access?.canDelete == true) MenuItem(R.drawable.ic_trash, "移到回收站") { deleting = true }
     }

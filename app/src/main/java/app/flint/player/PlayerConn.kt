@@ -123,6 +123,12 @@ class PlayerConn(private val app: App) {
         for (i in mediaItemCount - 1 downTo 0) if (getMediaItemAt(i).mediaId in songIds) removeMediaItem(i)
     }
 
+    /** 从队列去掉这些文件，以及这些文件夹里的歌。 */
+    fun removeFiles(libraryId: Int, paths: List<String>) = remove(
+        state.value.queue.filter { song -> song.libraryId == libraryId && paths.any { song.path == it || song.path.startsWith("$it/") } }
+            .map { it.id }.toSet(),
+    )
+
     /** 改过信息的歌，队列里也要显示新的。 */
     fun update(song: Song) = run {
         for (i in 0 until mediaItemCount) if (getMediaItemAt(i).mediaId == song.id) replaceMediaItem(i, itemOf(song))

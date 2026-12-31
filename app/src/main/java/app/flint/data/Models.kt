@@ -63,6 +63,23 @@ data class Library(val id: Int, val name: String = "", val personal: Boolean = f
 @Serializable
 data class Access(val canEdit: Boolean = false, val canDelete: Boolean = false)
 
+/** 文件夹里的一项。path 相对于音乐库；还没入库的歌没有 song。 */
+@Serializable
+data class FileEntry(
+    val name: String,
+    val path: String,
+    val kind: String = "other",
+    val size: Long = 0,
+    val canEdit: Boolean = false,
+    val canDelete: Boolean = false,
+    val song: Song? = null,
+) {
+    val isFolder get() = kind == "folder"
+}
+
+@Serializable
+data class Folder(val canManage: Boolean = false, val entries: List<FileEntry> = emptyList())
+
 @Serializable
 data class Label(val name: String, val songCount: Long = 0)
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flint.R
@@ -48,7 +49,7 @@ import app.flint.data.Source
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Section(val title: String) { Songs("歌曲"), Albums("专辑"), Artists("歌手"), Labels("标签"), Starred("收藏"), Playlists("歌单") }
+private enum class Section(val title: String) { Songs("歌曲"), Albums("专辑"), Artists("歌手"), Folders("文件夹"), Labels("标签"), Starred("收藏"), Playlists("歌单") }
 
 @Composable
 fun LibraryScreen() {
@@ -91,6 +92,7 @@ fun LibraryScreen() {
             Section.Starred -> SongSection(ids, search, starred = true)
             Section.Albums -> AlbumSection(ids, search)
             Section.Artists -> ArtistSection(ids, search)
+            Section.Folders -> FolderSection(ids, search)
             Section.Labels -> LabelSection(search)
             Section.Playlists -> PlaylistSection(search)
         }
@@ -163,8 +165,8 @@ fun EntryRow(title: String, detail: String, onClick: () -> Unit, lead: @Composab
 }
 
 @Composable
-fun LeadIcon(icon: Int, bg: Color = T.c.card, tint: Color = T.c.ink) =
-    Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(bg), Alignment.Center) { Ico(icon, null, tint, 22.dp) }
+fun LeadIcon(icon: Int, bg: Color = T.c.card, tint: Color = T.c.ink, size: Dp = 52.dp) =
+    Box(Modifier.size(size).clip(RoundedCornerShape(16.dp)).background(bg), Alignment.Center) { Ico(icon, null, tint, 22.dp) }
 
 @Composable
 private fun ArtistSection(ids: List<Int>?, search: String) {

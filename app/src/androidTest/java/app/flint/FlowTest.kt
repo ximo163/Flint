@@ -277,6 +277,65 @@ class FlowTest {
     }
 
     @Test
+    fun g_整理文件夹() {
+        tab("曲库")
+        tapExact("文件夹")
+        tap("Music Library")
+        see("夜行电台")
+        tapExact("新建文件夹")
+        type(0, "精选")
+        tapExact("新建")
+        see("精选")
+        shot("19-files")
+
+        // 剪切一首歌，放进新文件夹，再改名
+        tapExact("林间")
+        tapExact("清晨集")
+        tapExact("01 晨光.mp3 的更多操作")
+        see("歌曲操作")
+        shot("19-file-menu")
+        tapExact("剪切")
+        see("已剪切 1 项")
+        tapExact("Music Library")
+        tapExact("精选")
+        shot("19-paste")
+        tapExact("粘贴到这里")
+        see("已移动 1 项")
+        tapExact("01 晨光.mp3 的更多操作")
+        tapExact("改名")
+        type(0, "晨光 精选版")
+        tapExact("确定")
+        see("晨光 精选版.mp3")
+        shot("19-renamed-file")
+        device.pressBack()
+
+        // 多选
+        tapExact("南风站")
+        tapExact("海边来信")
+        see("01 海.mp3").longClick()
+        see("已选 1 项")
+        tapExact("02 灯塔.mp3")
+        see("已选 2 项")
+        shot("19-selected")
+        device.pressBack()
+        see("02 灯塔.mp3 的更多操作")
+        tapExact("Music Library")
+
+        // 删掉整个文件夹，再从回收站恢复里面的歌
+        tapExact("Paper Kites Club 的更多操作")
+        tapExact("移到回收站")
+        see("文件夹里的歌也会一起移走")
+        tapExact("移到回收站")
+        see("已移到回收站")
+        gone("Paper Kites Club")
+        tab("我的")
+        tap("回收站")
+        tap("恢复 Slow Letters")
+        see("已恢复", 60_000)
+        see("回收站是空的")
+    }
+
+    @Test
     fun h_分析() {
         tab("分析")
         see("听完")

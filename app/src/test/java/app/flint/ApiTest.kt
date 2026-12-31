@@ -52,6 +52,26 @@ class ApiTest {
     }
 
     @Test
+    fun 整理文件夹() {
+        signIn()
+        server.enqueue(MockResponse().setBody(
+            """{"libraryId":1,"path":"a","canManage":true,"entries":[
+                {"name":"b","path":"a/b","kind":"folder","canEdit":true},
+                {"name":"c.mp3","path":"a/c.mp3","kind":"song","size":5,"song":{"id":"s1","title":"C"}}]}""",
+        ))
+        val folder = runBlocking { api.files(1, "a & b/夜") }
+        assertEquals("/api/files?libraryId=1&path=a%20%26%20b%2F%E5%A4%9C", server.takeRequest().path)
+        assertEquals(listOf(true, false), folder.entries.map { it.isFolder })
+        assertEquals("s1", folder.entries[1].song?.id)
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        runBlocking { api.moveFiles(1, listOf("a/c.mp3"), "") }
+        val move = server.takeRequest()
+        assertEquals("POST /api/files/move", "${move.method} ${move.path}")
+        assertEquals("""{"libraryId":1,"paths":["a/c.mp3"],"to":""}""", move.body.readUtf8())
+    }
+
+    @Test
     fun 密码改了就回到登录页() {
         signIn()
         server.enqueue(MockResponse().setResponseCode(401))
