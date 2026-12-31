@@ -109,6 +109,13 @@ class FlowTest {
         Thread.sleep(600)
     }
 
+    /** 上下滑动，从屏幕高度的 from 处滑到 to 处。列表还在惯性滚动时点击只会让它停下，所以等它停稳。 */
+    private fun swipe(from: Float, to: Float) {
+        val x = device.displayWidth / 2
+        device.swipe(x, (device.displayHeight * from).toInt(), x, (device.displayHeight * to).toInt(), 30)
+        Thread.sleep(1_000)
+    }
+
     private fun playing() = device.executeShellCommand("dumpsys media_session").contains(Regex("state=PLAYING|state=3"))
 
     private fun awaitPlaying() {
@@ -341,10 +348,10 @@ class FlowTest {
         see("听完")
         shot("20-stats")
         see("常跳过")
-        device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 30)
+        swipe(0.66f, 0.16f)
         see("什么时候听")
         shot("21-stats-more")
-        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 4 / 5, 30)
+        swipe(0.25f, 0.8f)
         tap("可能不喜欢")
         see("次里跳过")
         tapExact("选择")
@@ -376,7 +383,7 @@ class FlowTest {
     @Test
     fun j_退出登录() {
         tab("我的")
-        repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 20) }
+        repeat(3) { swipe(0.66f, 0.16f) }
         tapExact("退出登录")
         tapExact("退出")
         see("连上你的")
