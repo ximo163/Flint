@@ -60,8 +60,12 @@ class FlowTest {
     private fun <R> withFreshCache(what: String, attempt: () -> R?): R? {
         attempt()?.let { return it }
         device.takeScreenshot(File(shots, "miss-${test.methodName}-$what.png"))
-        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        clearCache()
         return attempt()?.also { Log.w("FlowTest", "界面缓存过期：${test.methodName} $what") }
+    }
+
+    private fun clearCache() {
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
     }
 
     private fun shot(name: String) {
@@ -74,9 +78,15 @@ class FlowTest {
     private fun find(selectors: List<BySelector>, timeout: Long): UiObject2? {
         selectors.forEach { it.pkg(pkg) }
         val end = System.currentTimeMillis() + timeout
+        var fresh = System.currentTimeMillis()
         do {
             selectors.forEach { s -> device.findObject(s)?.let { return it } }
             Thread.sleep(150)
+            // 屏幕底部的提示只显示 4 秒，等到最后才清缓存就来不及了
+            if (System.currentTimeMillis() - fresh > 1_000) {
+                clearCache()
+                fresh = System.currentTimeMillis()
+            }
         } while (System.currentTimeMillis() < end)
         return null
     }
@@ -307,7 +317,8 @@ class FlowTest {
         tapExact("精选")
         shot("19-paste")
         tapExact("粘贴到这里")
-        see("已移动 1 项")
+        see("01 晨光.mp3")
+        gone("已剪切 1 项")
         tapExact("01 晨光.mp3 的更多操作")
         tapExact("改名")
         type(0, "晨光 精选版")
