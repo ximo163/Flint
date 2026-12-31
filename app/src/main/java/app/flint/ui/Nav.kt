@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.flint.data.Album
 import app.flint.data.Artist
+import app.flint.data.FileEntry
 import app.flint.data.Playlist
 import app.flint.data.Song
 import app.flint.data.StatsKind
@@ -19,6 +20,7 @@ sealed interface Screen {
     data class LabelSongs(val name: String) : Screen
     data class PlaylistSongs(val playlist: Playlist) : Screen
     data class StatsSongs(val kind: StatsKind, val from: Long) : Screen
+    data class Files(val libraryId: Int, val libraryName: String, val path: String = "") : Screen
     data object Uploads : Screen
     data object Trash : Screen
 }
@@ -28,6 +30,8 @@ sealed interface Sheet {
     data class Labels(val songs: List<Song>) : Sheet
     data class Playlists(val songs: List<Song>) : Sheet
     data class Edit(val song: Song) : Sheet
+    data class FileMenu(val libraryId: Int, val entry: FileEntry) : Sheet
+    data class DeleteFiles(val libraryId: Int, val entries: List<FileEntry>) : Sheet
     data object Queue : Sheet
 }
 
@@ -37,6 +41,7 @@ class Nav {
     val stack = mutableStateListOf<Screen>()
     var playerOpen by mutableStateOf(false)
     var sheet by mutableStateOf<Sheet?>(null)
+    var cut by mutableStateOf<Cut?>(null)
 
     val canGoBack get() = playerOpen || stack.isNotEmpty() || tab != Tab.Home
 
@@ -44,6 +49,12 @@ class Nav {
         playerOpen = false
         sheet = null
         stack.add(screen)
+    }
+
+    /** 已经打开过就退回去，否则新开一页。 */
+    fun goTo(screen: Screen) {
+        val at = stack.indexOf(screen)
+        if (at < 0) open(screen) else while (stack.lastIndex > at) stack.removeAt(stack.lastIndex)
     }
 
     fun select(newTab: Tab) {

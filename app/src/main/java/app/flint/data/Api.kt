@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -168,6 +169,29 @@ class Api(private val session: Session, private val http: OkHttpClient) {
         return decode(text)
     }
 
+    // ---- 像文件管理器一样整理 ----
+
+    suspend fun files(libraryId: Int, path: String): Folder = get("files") {
+        addQueryParameter("libraryId", libraryId.toString())
+        addQueryParameter("path", path)
+    }
+
+    suspend fun createFolder(libraryId: Int, parent: String, name: String) =
+        changeFiles("POST", "files/folder", libraryId, "path" to JsonPrimitive(parent), "name" to JsonPrimitive(name))
+
+    suspend fun renameFile(libraryId: Int, path: String, name: String) =
+        changeFiles("PUT", "files", libraryId, "path" to JsonPrimitive(path), "name" to JsonPrimitive(name))
+
+    suspend fun moveFiles(libraryId: Int, paths: List<String>, folder: String) =
+        changeFiles("POST", "files/move", libraryId, "paths" to json.encodeToJsonElement(STRINGS, paths), "to" to JsonPrimitive(folder))
+
+    suspend fun deleteFiles(libraryId: Int, paths: List<String>) =
+        changeFiles("POST", "files/delete", libraryId, "paths" to json.encodeToJsonElement(STRINGS, paths))
+
+    private suspend fun changeFiles(method: String, path: String, libraryId: Int, vararg fields: Pair<String, JsonElement>) {
+        call(method, path, JsonObject(mapOf("libraryId" to JsonPrimitive(libraryId)) + fields).toString())
+    }
+
     // ---- 播放分析 ----
 
     suspend fun sendPlayEvents(events: List<PlayEvent>) {
@@ -317,6 +341,8 @@ class Api(private val session: Session, private val http: OkHttpClient) {
             "cannot write to this library folder" to "服务器没有写这个音乐目录的权限",
             "a file with this name already exists" to "同名文件已存在",
             "library scan is running" to "服务器正在扫描曲库，请稍后再试",
+            "cannot be moved to another disk" to "文件夹不能移到另一块硬盘，可以改为移动里面的文件",
+            "without losing other information" to "这个文件改信息会弄丢里面的其他内容，所以没有改",
             "permission denied" to "没有权限",
         )
 

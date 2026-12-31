@@ -60,8 +60,12 @@ class FlowTest {
     private fun <R> withFreshCache(what: String, attempt: () -> R?): R? {
         attempt()?.let { return it }
         device.takeScreenshot(File(shots, "miss-${test.methodName}-$what.png"))
-        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        clearCache()
         return attempt()?.also { Log.w("FlowTest", "界面缓存过期：${test.methodName} $what") }
+    }
+
+    private fun clearCache() {
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
     }
 
     private fun shot(name: String) {
@@ -74,9 +78,15 @@ class FlowTest {
     private fun find(selectors: List<BySelector>, timeout: Long): UiObject2? {
         selectors.forEach { it.pkg(pkg) }
         val end = System.currentTimeMillis() + timeout
+        var fresh = System.currentTimeMillis()
         do {
             selectors.forEach { s -> device.findObject(s)?.let { return it } }
             Thread.sleep(150)
+            // 屏幕底部的提示只显示 4 秒，等到最后才清缓存就来不及了
+            if (System.currentTimeMillis() - fresh > 1_000) {
+                clearCache()
+                fresh = System.currentTimeMillis()
+            }
         } while (System.currentTimeMillis() < end)
         return null
     }
@@ -107,6 +117,13 @@ class FlowTest {
     private fun tab(name: String) {
         checkNotNull(device.wait(Until.findObjects(By.pkg(pkg).text(name)), 10_000)).maxBy { it.visibleBounds.top }.click()
         Thread.sleep(600)
+    }
+
+    /** 上下滑动，从屏幕高度的 from 处滑到 to 处。列表还在惯性滚动时点击只会让它停下，所以等它停稳。 */
+    private fun swipe(from: Float, to: Float) {
+        val x = device.displayWidth / 2
+        device.swipe(x, (device.displayHeight * from).toInt(), x, (device.displayHeight * to).toInt(), 30)
+        Thread.sleep(1_000)
     }
 
     private fun playing() = device.executeShellCommand("dumpsys media_session").contains(Regex("state=PLAYING|state=3"))
@@ -277,15 +294,75 @@ class FlowTest {
     }
 
     @Test
+    fun g_整理文件夹() {
+        tab("曲库")
+        tapExact("文件夹")
+        tap("Music Library")
+        see("夜行电台")
+        tapExact("新建文件夹")
+        type(0, "精选")
+        tapExact("新建")
+        see("精选")
+        shot("19-files")
+
+        // 剪切一首歌，放进新文件夹，再改名
+        tapExact("林间")
+        tapExact("清晨集")
+        tapExact("01 晨光.mp3 的更多操作")
+        see("歌曲操作")
+        shot("19-file-menu")
+        tapExact("剪切")
+        see("已剪切 1 项")
+        tapExact("Music Library")
+        tapExact("精选")
+        shot("19-paste")
+        tapExact("粘贴到这里")
+        see("01 晨光.mp3")
+        gone("已剪切 1 项")
+        tapExact("01 晨光.mp3 的更多操作")
+        tapExact("改名")
+        type(0, "晨光 精选版")
+        tapExact("确定")
+        see("晨光 精选版.mp3")
+        shot("19-renamed-file")
+        device.pressBack()
+
+        // 多选
+        tapExact("南风站")
+        tapExact("海边来信")
+        see("01 海.mp3").longClick()
+        see("已选 1 项")
+        tapExact("02 灯塔.mp3")
+        see("已选 2 项")
+        shot("19-selected")
+        device.pressBack()
+        see("02 灯塔.mp3 的更多操作")
+        tapExact("Music Library")
+
+        // 删掉整个文件夹，再从回收站恢复里面的歌
+        tapExact("Paper Kites Club 的更多操作")
+        tapExact("移到回收站")
+        see("文件夹里的歌也会一起移走")
+        tapExact("移到回收站")
+        see("已移到回收站")
+        gone("Paper Kites Club")
+        tab("我的")
+        tap("回收站")
+        tap("恢复 Slow Letters")
+        see("已恢复", 60_000)
+        see("回收站是空的")
+    }
+
+    @Test
     fun h_分析() {
         tab("分析")
         see("听完")
         shot("20-stats")
         see("常跳过")
-        device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 30)
+        swipe(0.66f, 0.16f)
         see("什么时候听")
         shot("21-stats-more")
-        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 4 / 5, 30)
+        swipe(0.25f, 0.8f)
         tap("可能不喜欢")
         see("次里跳过")
         tapExact("选择")
@@ -317,7 +394,7 @@ class FlowTest {
     @Test
     fun j_退出登录() {
         tab("我的")
-        repeat(3) { device.swipe(device.displayWidth / 2, device.displayHeight * 2 / 3, device.displayWidth / 2, device.displayHeight / 6, 20) }
+        repeat(3) { swipe(0.66f, 0.16f) }
         tapExact("退出登录")
         tapExact("退出")
         see("连上你的")

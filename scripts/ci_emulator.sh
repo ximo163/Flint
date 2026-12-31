@@ -27,6 +27,9 @@ check() { # 说明 实际 期望
 }
 {
   check "改名后收藏还在" "$(api 'song?title=晨光（改名）' | jq '[.[] | select(.starred)] | length')" 1
+  check "移动并改名文件后，还是原来那首歌" "$(api 'song?title=晨光（改名）' | jq -r '.[0].path')" "精选/晨光 精选版.mp3"
+  check "歌词文件跟着歌走" "$(curl -fsS -G -H "X-ND-Authorization: Bearer $TOKEN" "$URL/api/files" -d libraryId=1 --data-urlencode 'path=精选' | jq -c '[.entries[].name]')" '["晨光 精选版.lrc","晨光 精选版.mp3"]'
+  check "删掉的文件夹恢复到原处" "$(curl -fsS -G -H "X-ND-Authorization: Bearer $TOKEN" "$URL/api/files" -d libraryId=1 --data-urlencode 'path=Paper Kites Club/Slow Letters' | jq '.entries | length')" 1
   check "标签跟着歌走" "$(curl -fsS -G -H "X-ND-Authorization: Bearer $TOKEN" "$URL/api/label/songs" --data-urlencode 'name=跑步' | jq -r '.[0].title')" "晨光（改名）"
   check "重复上传只有一份" "$(api 'song?title=掌心' | jq length)" 1
   check "上传进了个人库" "$(api mylibrary | jq '[.[] | select(.mine)] | length')" 1
