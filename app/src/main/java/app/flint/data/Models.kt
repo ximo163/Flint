@@ -2,6 +2,8 @@ package app.flint.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.OffsetDateTime
 
 @Serializable
 data class Song(
@@ -126,6 +128,8 @@ data class PlayStats(
     val byHour: List<Bucket> = emptyList(),
     val topArtists: List<Bucket> = emptyList(),
     val counts: Map<String, Long> = emptyMap(),
+    /** 等用户决定去留的歌有多少 */
+    val review: Long = 0,
 )
 
 @Serializable
@@ -137,8 +141,40 @@ data class SongStats(
     val song: Song,
 )
 
+/** 用户对一首常切的歌的决定。 */
+enum class Verdict(val key: String, val title: String, val hint: String) {
+    Disliked("disliked", "不喜欢", "以后不再自动放到它"),
+    Tired("tired", "听烦了", "随机播放时先歇一阵"),
+    Kept("kept", "留着", "我喜欢它，别再猜成不喜欢"),
+    ;
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key }
+    }
+}
+
+@Serializable
+data class JudgedSong(val verdict: String = "", val restUntil: String? = null, val song: Song) {
+    val kind get() = Verdict.of(verdict)
+
+    fun isResting(now: Instant = Instant.now()) = kind == Verdict.Tired && restUntil != null && OffsetDateTime.parse(restUntil).toInstant() > now
+}
+
+/** 一首切过的歌，以及服务端从全部播放记录得出的猜测。guess 可能是 disliked、tired、unsure 或空。 */
+@Serializable
+data class SongReview(
+    val guess: String = "",
+    val completions: Int = 0,
+    /** 服务器开始记详细记录之前的播放次数 */
+    val earlierPlays: Int = 0,
+    val skips: Int = 0,
+    val skipDays: Int = 0,
+    val song: Song,
+) {
+    val guessed get() = Verdict.of(guess)
+}
+
 enum class StatsKind(val key: String, val title: String, val hint: String) {
-    Disliked("disliked", "可能不喜欢", "多次跳过，也没有收藏"),
     NeverFinished("neverFinished", "从没听完", "播放过，但一遍都没听完"),
     Skipped("skipped", "常跳过", "没听完就切走的次数"),
     Repeated("repeated", "反复听", "完整听了很多遍"),

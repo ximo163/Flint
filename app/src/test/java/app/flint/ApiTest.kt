@@ -6,6 +6,7 @@ import app.flint.data.Api
 import app.flint.data.ApiError
 import app.flint.data.Session
 import app.flint.data.SongQuery
+import app.flint.data.Verdict
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -69,6 +70,25 @@ class ApiTest {
         val move = server.takeRequest()
         assertEquals("POST /api/files/move", "${move.method} ${move.path}")
         assertEquals("""{"libraryId":1,"paths":["a/c.mp3"],"to":""}""", move.body.readUtf8())
+    }
+
+    @Test
+    fun 标记歌曲() {
+        signIn()
+        server.enqueue(MockResponse().setBody(
+            """[{"verdict":"tired","createdAt":"2027-01-01T00:00:00Z","restUntil":"2027-01-31T00:00:00Z","song":{"id":"s1"}},{"verdict":"以后新增的","song":{"id":"s2"}}]""",
+        ))
+        assertEquals(listOf(Verdict.Tired, null), runBlocking { api.verdicts() }.map { it.kind })
+        server.takeRequest()
+
+        server.enqueue(MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse().setResponseCode(204))
+        runBlocking {
+            api.setVerdict(listOf("s1"), Verdict.Disliked)
+            api.setVerdict(listOf("s1"), null)
+        }
+        assertEquals("""{"songIds":["s1"],"verdict":"disliked"}""", server.takeRequest().body.readUtf8())
+        assertEquals("""{"songIds":["s1"],"verdict":""}""", server.takeRequest().body.readUtf8())
     }
 
     @Test

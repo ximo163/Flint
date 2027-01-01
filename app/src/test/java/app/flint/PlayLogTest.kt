@@ -20,7 +20,8 @@ class PlayLogTest {
     private val sent = mutableListOf<String>()
     private var failure: ApiError? = null
 
-    private fun log() = PlayLog(dir.root.resolve("events"), scope) { events ->
+    private var account: String? = "events"
+    private fun log() = PlayLog({ account?.let(dir.root::resolve) }, scope) { events ->
         failure?.let { throw it }
         sent += events.map { it.id }
     }
@@ -52,6 +53,23 @@ class PlayLogTest {
         log().add(event("好的"))
         settle()
         assertEquals(listOf("好的"), sent)
+    }
+
+    @Test
+    fun 退出登录后留着等同一个账号再发() {
+        failure = ApiError("连不上")
+        log().add(event("1"))
+        settle()
+        failure = null
+        account = null
+        runBlocking { log().flush() }
+        account = "别人"
+        runBlocking { log().flush() }
+        assertEquals("不能记到别人名下", emptyList<String>(), sent)
+
+        account = "events"
+        runBlocking { log().flush() }
+        assertEquals(listOf("1"), sent)
     }
 
     @Test

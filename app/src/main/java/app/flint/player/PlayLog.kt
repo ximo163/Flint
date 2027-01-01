@@ -11,15 +11,19 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** 把播放记录先写进文件，再发给服务端。没网时留着，下次一起补发。 */
+/**
+ * 把播放记录先写进文件，再发给服务端。没网时留着，下次一起补发。
+ * [currentFile] 是当前账号的文件，每个账号一份，所以退出登录也不会丢，更不会记到别人名下。没登录时为 null。
+ */
 class PlayLog(
-    private val file: File,
+    private val currentFile: () -> File?,
     private val scope: CoroutineScope,
     private val send: suspend (List<PlayEvent>) -> Unit,
 ) {
     private val lock = Mutex()
 
     fun add(event: PlayEvent) {
+        val file = currentFile() ?: return
         scope.launch(Dispatchers.IO) {
             lock.withLock { file.appendText(Json.encodeToString(event) + "\n") }
             flush()
@@ -27,7 +31,7 @@ class PlayLog(
     }
 
     suspend fun flush() = lock.withLock {
-        if (!file.exists()) return@withLock
+        val file = currentFile()?.takeIf { it.exists() } ?: return@withLock
         // 写到一半被杀掉的那一行读不出来，跳过即可
         var pending = file.readLines().mapNotNull { runCatching { Json.decodeFromString<PlayEvent>(it) }.getOrNull() }
         while (pending.isNotEmpty()) {
@@ -42,9 +46,6 @@ class PlayLog(
         }
         file.writeText(pending.joinToString("") { Json.encodeToString(it) + "\n" })
     }
-
-    /** 退出账号时清掉，免得发到下一个账号名下。 */
-    suspend fun clear() = lock.withLock { file.delete() }
 
     private companion object {
         const val BATCH = 200

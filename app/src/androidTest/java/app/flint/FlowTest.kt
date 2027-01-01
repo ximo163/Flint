@@ -363,12 +363,66 @@ class FlowTest {
         see("什么时候听")
         shot("21-stats-more")
         swipe(0.25f, 0.8f)
-        tap("可能不喜欢")
+        tap("常跳过")
         see("次里跳过")
         tapExact("选择")
         tap("次里跳过")
         see("已选 1 首")
+        shot("22-skipped")
+        device.pressBack()
+
+        // 试听要能放出声音，进度条会动
+        tapExact("待处理")
+        see("点封面试听")
+        see("像不喜欢")
+        tap("试听 ")
+        see("试听进度")
+        see("暂停试听")
+        see("0:02")
+        shot("22-review")
+    }
+
+    /** 往下翻，直到它出现在不会被播放栏挡住的地方。 */
+    private fun scrollTo(text: String): UiObject2 {
+        repeat(8) {
+            find(listOf(By.desc(text)), 2_000)?.let { if (it.visibleBounds.centerY() < device.displayHeight * 0.68) return it }
+            swipe(0.6f, 0.35f)
+        }
+        error("翻到底也没有「$text」")
+    }
+
+    @Test
+    fun h_待处理() {
+        assumeTrue("会改数据，只在调试包上跑一遍", inProcess)
+        // 首页也能进
+        tapExact("待处理")
+        scrollTo("把「灯塔」标为听烦了")
+        see("像听烦了")
+        shot("22-tired")
+        tapExact("把「灯塔」标为听烦了")
+        device.pressBack()
+
+        tab("分析")
+        tapExact("待处理")
+        val dislike = "把「末班车」标为不喜欢"
+        scrollTo(dislike)
+        tapExact("试听 末班车")
+        see("暂停试听 末班车")
+        see("0:02")
+        scrollTo(dislike).click()
+        // 处理完正在听的，自动试听下一首
+        see("暂停试听 ")
+        assertNull("处理过的要从列表消失", find(listOf(By.desc(dislike)), 1_000))
+        device.pressBack()
+
+        tapExact("不喜欢")
+        see("末班车")
         shot("22-disliked")
+        device.pressBack()
+        tapExact("听烦了")
+        see("歇到")
+        see("灯塔")
+        shot("22-resting")
     }
 
     @Test

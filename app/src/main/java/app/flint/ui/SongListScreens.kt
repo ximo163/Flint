@@ -33,13 +33,17 @@ import app.flint.app
 import app.flint.data.Album
 import app.flint.data.Artist
 import app.flint.data.ApiError
+import app.flint.data.JudgedSong
 import app.flint.data.Library
 import app.flint.data.Playlist
 import app.flint.data.Song
 import app.flint.data.SongQuery
 import app.flint.data.SongStats
 import app.flint.data.StatsKind
+import app.flint.data.Verdict
 import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 /** 专辑、歌手、标签、歌单共用：顶上是说明和播放键，下面是歌曲。 */
 @Composable
@@ -155,21 +159,41 @@ fun canDelete(): (Song) -> Boolean {
     return { account?.isAdmin == true || it.libraryId in mine }
 }
 
-/** 分析得出的一类歌。可以勾选后一起移到回收站。 */
+/** 分析得出的一类歌。 */
 @Composable
 fun StatsSongsScreen(kind: StatsKind, from: Long) {
+    val app = LocalContext.current.app
+    val pager = rememberPager(kind, from) { offset, limit -> app.api.songStats(kind, from, offset, limit) }
+    PickList(kind.title, kind.hint, "这段时间没有这样的歌", pager, { it.song }) { explain(kind, it) }
+}
+
+/** 用户标过的歌，刚标的在前。 */
+@Composable
+fun JudgedScreen(verdict: Verdict) {
+    val app = LocalContext.current.app
+    val pager = rememberPager("judged", verdict, pageSize = Int.MAX_VALUE) { _, _ -> app.api.verdicts().filter { it.kind == verdict } }
+    PickList(verdict.title, "${verdict.hint}。点「···」可以改标记。", "还没有标过这样的歌", pager, { it.song }) {
+        if (it.isResting()) "歇到 ${restDate(it)} · ${it.song.artist}" else it.song.artist
+    }
+}
+
+private fun restDate(judged: JudgedSong): String =
+    OffsetDateTime.parse(judged.restUntil).atZoneSameInstant(ZoneId.systemDefault()).let { "${it.monthValue}月${it.dayOfMonth}日" }
+
+/** 可以勾选后一起移到回收站的歌曲列表。 */
+@Composable
+private fun <V> PickList(title: String, hint: String, empty: String, pager: Pager<V>, songOf: (V) -> Song, detail: (V) -> String) {
     val app = LocalContext.current.app
     val scope = rememberCoroutineScope()
     val deletable = canDelete()
     var picked by remember { mutableStateOf<Set<String>?>(null) }
     var confirming by remember { mutableStateOf(false) }
-    val pager = rememberPager(kind, from) { offset, limit -> app.api.songStats(kind, from, offset, limit) }
     val list = rememberLazyListState()
     LoadMore(list, pager)
-    val songs = pager.items.map { it.song }
+    val songs = pager.items.map(songOf)
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(if (picked == null) kind.title else "已选 ${picked?.size} 首") {
+        TopBar(if (picked == null) title else "已选 ${picked?.size} 首") {
             val chosen = picked
             if (chosen == null) {
                 if (songs.any(deletable)) Pill("选择") { picked = emptySet() }
@@ -180,16 +204,16 @@ fun StatsSongsScreen(kind: StatsKind, from: Long) {
             }
         }
         LazyColumn(state = list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = BottomSpace)) {
-            item { Txt(kind.hint, T.small, T.c.sub, Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) }
-            itemsIndexed(pager.items, key = { _, it -> it.song.id }) { i, stats ->
-                val song = stats.song
+            item { Txt(hint, T.small, T.c.sub, Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) }
+            itemsIndexed(pager.items, key = { _, it -> songOf(it).id }) { i, entry ->
+                val song = songOf(entry)
                 val chosen = picked
                 val selectable = chosen != null && deletable(song)
-                SongRow(song, detail = explain(kind, stats), checked = if (selectable) song.id in chosen.orEmpty() else null) {
+                SongRow(song, detail = detail(entry), checked = if (selectable) song.id in chosen.orEmpty() else null) {
                     if (selectable) picked = chosen.orEmpty().let { if (song.id in it) it - song.id else it + song.id } else app.player.play(songs, i)
                 }
             }
-            item { ListStatus(pager, "这段时间没有这样的歌") { scope.launch { pager.reload() } } }
+            item { ListStatus(pager, empty) { scope.launch { pager.reload() } } }
         }
     }
     val chosen = songs.filter { it.id in picked.orEmpty() }
@@ -203,7 +227,7 @@ private fun explain(kind: StatsKind, stats: SongStats): String {
     val fact = when (kind) {
         StatsKind.Repeated -> "完整听了 ${stats.completions} 遍"
         StatsKind.NeverFinished -> "放过 ${stats.plays} 次，平均听 ${clock(stats.playedMs / stats.plays.coerceAtLeast(1))}"
-        StatsKind.Disliked, StatsKind.Skipped -> "${stats.plays} 次里跳过 ${stats.skips} 次"
+        StatsKind.Skipped -> "${stats.plays} 次里跳过 ${stats.skips} 次"
     }
     return "$fact · ${stats.song.artist}"
 }

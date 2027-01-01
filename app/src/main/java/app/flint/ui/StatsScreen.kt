@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,10 +34,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flint.app
 import app.flint.data.Bucket
 import app.flint.data.PlayStats
 import app.flint.data.StatsKind
+import app.flint.data.Verdict
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,6 +97,7 @@ fun StatsScreen() {
             item { ListStatus(pager, "") { scope.launch { pager.reload() } } }
         } else {
             item { Totals(stats) }
+            item { ReviewCard(stats.review) }
             if (stats.plays > 0) {
                 item { KindCards(stats) { nav.open(Screen.StatsSongs(it, from)) } }
                 item { Card(if (period.days in 1..31) "每天听多久" else "每月听多久（最近 12 个月）") { BarChart(dayBars(period, stats.byDay)) } }
@@ -132,21 +136,29 @@ private fun Totals(stats: PlayStats) = Card {
 
 @Composable
 private fun KindCards(stats: PlayStats, onOpen: (StatsKind) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    StatsKind.entries.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pair.forEach { kind ->
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(T.c.card).clickable { onOpen(kind) }.padding(18.dp),
-                ) {
-                    Txt("${stats.counts[kind.key] ?: 0} 首", T.title)
-                    Spacer(Modifier.height(2.dp))
-                    Txt(kind.title, T.item)
-                    Spacer(Modifier.height(4.dp))
-                    Txt(kind.hint, T.small, T.c.sub, lines = 2)
-                }
-            }
+    val nav = LocalNav.current
+    val verdicts by LocalContext.current.app.verdicts.collectAsStateWithLifecycle()
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(Verdict.Disliked to "你标过的，可以一起删", Verdict.Tired to "你标过的，随机播放时先歇着").forEach { (verdict, hint) ->
+            KindCard(verdicts.values.count { it.kind == verdict }.toLong(), verdict.title, hint) { nav.open(Screen.Judged(verdict)) }
         }
     }
+    StatsKind.entries.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            pair.forEach { kind -> KindCard(stats.counts[kind.key] ?: 0, kind.title, kind.hint) { onOpen(kind) } }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.KindCard(count: Long, title: String, hint: String, onOpen: () -> Unit) = Column(
+    Modifier.weight(1f).clip(RoundedCornerShape(28.dp)).background(T.c.card).clickable(onClick = onOpen).padding(18.dp),
+) {
+    Txt("$count 首", T.title)
+    Spacer(Modifier.height(2.dp))
+    Txt(title, T.item)
+    Spacer(Modifier.height(4.dp))
+    Txt(hint, T.small, T.c.sub, lines = 2)
 }
 
 /** 单色柱状图。点一根柱子看具体数值，没点时显示最高的那根。 */
