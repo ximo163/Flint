@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) {
                         // 不给通知权限也能放歌，只是通知栏没有控制按钮
                         if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        app.refreshVerdicts()
                         app.playLog.flush()
                     }
                     Shell()

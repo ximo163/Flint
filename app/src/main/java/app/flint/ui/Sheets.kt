@@ -71,6 +71,7 @@ fun Sheets() {
                 is Sheet.Labels -> LabelPicker(sheet.songs)
                 is Sheet.Playlists -> PlaylistPicker(sheet.songs)
                 is Sheet.Edit -> EditSong(sheet.song)
+                is Sheet.Judge -> JudgeSong(sheet.song)
                 is Sheet.FileMenu -> FileMenu(sheet)
                 is Sheet.DeleteFiles -> DeleteFiles(sheet)
                 Sheet.Queue -> QueueList()
@@ -98,6 +99,7 @@ private fun SongMenu(song: Song) {
     val nav = LocalNav.current
     val stars by app.stars.collectAsStateWithLifecycle()
     val starred = stars[song.id] ?: song.starred
+    val verdicts by app.verdicts.collectAsStateWithLifecycle()
     var access by remember(song.id) { mutableStateOf<Access?>(null) }
     var library by remember(song.id) { mutableStateOf<Library?>(null) }
     var deleting by remember { mutableStateOf(false) }
@@ -135,6 +137,7 @@ private fun SongMenu(song: Song) {
         }
         MenuItem(R.drawable.ic_label, "标签") { nav.sheet = Sheet.Labels(listOf(song)) }
         MenuItem(R.drawable.ic_playlist, "加到歌单") { nav.sheet = Sheet.Playlists(listOf(song)) }
+        MenuItem(R.drawable.ic_close, "不喜欢或听烦了", verdicts[song.id]?.kind?.let { "已标为${it.title}" }.orEmpty()) { nav.sheet = Sheet.Judge(song) }
         if (song.albumId.isNotEmpty()) MenuItem(R.drawable.ic_queue, "看专辑", song.album) {
             nav.open(Screen.AlbumSongs(Album(song.albumId, song.album, song.albumArtist, song.year)))
         }

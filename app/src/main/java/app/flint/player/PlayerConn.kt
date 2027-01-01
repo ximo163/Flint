@@ -10,6 +10,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.flint.App
 import app.flint.data.Song
+import app.flint.data.Verdict
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -75,13 +76,31 @@ class PlayerConn(private val app: App) {
             return if (exact > 0) exact else mutable.value.song?.durationMs ?: 0L
         }
 
-    fun play(songs: List<Song>, start: Int = 0, shuffle: Boolean = false) = run {
+    /**
+     * start 是用户点的那首，没点具体哪首就不传。标了不喜欢的歌不自动放；
+     * random 表示歌是应用替用户挑的，这时听烦了的也先歇着。
+     */
+    fun play(songs: List<Song>, start: Int? = null, shuffle: Boolean = false, random: Boolean = shuffle) = run {
         if (songs.isEmpty()) return@run
+        val (queue, at) = buildQueue(songs, start, unwanted(random))
         shuffleModeEnabled = shuffle
-        setMediaItems(songs.map(::itemOf), if (shuffle) songs.indices.random() else start, 0)
+        setMediaItems(queue.map(::itemOf), if (shuffle) queue.indices.random() else at, 0)
         prepare()
         play()
     }
+
+    private fun unwanted(random: Boolean): Set<String> =
+        app.verdicts.value.filterValues { it.kind == Verdict.Disliked || (random && it.isResting()) }.keys
+
+    /** 标记变了，或开始随机播放时，把后面不该放的歌拿掉。正在放的不打断。 */
+    fun dropUnwanted() = run {
+        val unwanted = unwanted(shuffleModeEnabled)
+        for (i in mediaItemCount - 1 downTo 0) {
+            if (i != currentMediaItemIndex && getMediaItemAt(i).mediaId in unwanted) removeMediaItem(i)
+        }
+    }
+
+    fun pause() = run { pause() }
 
     fun playNext(songs: List<Song>) = run {
         val at = if (mediaItemCount == 0) 0 else currentMediaItemIndex + 1
@@ -107,7 +126,10 @@ class PlayerConn(private val app: App) {
     fun previous() = run { seekToPrevious() }
     fun jumpTo(index: Int) = run { seekToDefaultPosition(index); prepare(); play() }
     fun seekTo(ms: Long) = run { seekTo(ms) }
-    fun setShuffle(on: Boolean) = run { shuffleModeEnabled = on }
+    fun setShuffle(on: Boolean) {
+        run { shuffleModeEnabled = on }
+        if (on) dropUnwanted()
+    }
     fun removeAt(index: Int) = run { removeMediaItem(index) }
     fun clear() = run { clearMediaItems() }
 

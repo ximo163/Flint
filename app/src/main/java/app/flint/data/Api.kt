@@ -19,6 +19,7 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.time.ZonedDateTime
 
 /** 能直接给用户看的错误。 */
 class ApiError(message: String, val code: Int = 0) : IOException(message)
@@ -214,6 +215,20 @@ class Api(private val session: Session, private val http: OkHttpClient) {
         addQueryParameter("from", from.toString())
         addQueryParameter("offset", offset.toString())
         addQueryParameter("limit", limit.toString())
+    }
+
+    suspend fun review(offset: Int = 0, limit: Int = PAGE): List<SongReview> = get("playstats/review") {
+        addQueryParameter("utcOffset", (ZonedDateTime.now().offset.totalSeconds / 60).toString())
+        addQueryParameter("offset", offset.toString())
+        addQueryParameter("limit", limit.toString())
+    }
+
+    suspend fun verdicts(): List<JudgedSong> = get("verdict")
+
+    /** verdict 为 null 表示取消标记。 */
+    suspend fun setVerdict(songIds: List<String>, verdict: Verdict?) {
+        val body = JsonObject(mapOf("songIds" to json.encodeToJsonElement(STRINGS, songIds), "verdict" to JsonPrimitive(verdict?.key.orEmpty())))
+        call("PUT", "verdict", body.toString())
     }
 
     // ---- 播放器和图片直接访问的地址 ----

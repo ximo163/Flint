@@ -113,6 +113,8 @@ private fun ScreenOf(screen: Screen) = when (screen) {
     is Screen.PlaylistSongs -> PlaylistScreen(screen.playlist)
     is Screen.StatsSongs -> StatsSongsScreen(screen.kind, screen.from)
     is Screen.Files -> FilesScreen(screen)
+    Screen.Review -> ReviewScreen()
+    is Screen.Judged -> JudgedScreen(screen.verdict)
     Screen.Uploads -> UploadsScreen()
     Screen.Trash -> TrashScreen()
 }

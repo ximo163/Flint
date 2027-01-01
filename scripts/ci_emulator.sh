@@ -34,6 +34,8 @@ check() { # 说明 实际 期望
   check "重复上传只有一份" "$(api 'song?title=掌心' | jq length)" 1
   check "上传进了个人库" "$(api mylibrary | jq '[.[] | select(.mine)] | length')" 1
   check "回收站清空了" "$(api trash | jq length)" 0
+  check "标记存到了服务器" "$(api verdict | jq -c '[.[] | [.song.title, .verdict]] | sort')" '[["末班车","disliked"],["灯塔","tired"]]'
+  check "试听不算播放" "$(api 'playstats/songs?kind=skipped' | jq '.[] | select(.song.title == "末班车") | .plays')" 6
   check "手机上报了跳过" "$(api playstats | jq '.skips > 10')" true
 } | tee shots/server-check.txt
 grep -q FAIL shots/server-check.txt && FAILED=1

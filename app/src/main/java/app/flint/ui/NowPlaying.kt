@@ -124,7 +124,7 @@ fun NowPlaying(state: PlayerState) {
             ) { app.toggleStar(song) }
         }
         Spacer(Modifier.height(14.dp))
-        SeekBar(song)
+        SeekBar(song.id, "播放进度", { app.player.positionMs }, { app.player.durationMs }) { app.player.seekTo(it) }
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Toggle(R.drawable.ic_shuffle, if (state.shuffle) "关闭随机播放" else "随机播放", state.shuffle) { app.player.setShuffle(!state.shuffle) }
             RoundButton(R.drawable.ic_prev, "上一首", size = 56.dp, iconSize = 34.dp, bg = Color.Transparent, onClick = app.player::previous)
@@ -152,26 +152,26 @@ fun NowPlaying(state: PlayerState) {
 private fun Toggle(icon: Int, label: String, on: Boolean, onClick: () -> Unit) =
     RoundButton(icon, label, bg = Color.Transparent, tint = if (on) T.c.sparkText else T.c.sub, onClick = onClick)
 
+/** 能拖动的进度条。播放页和试听共用。 */
 @Composable
-private fun SeekBar(song: Song) {
-    val app = LocalContext.current.app
-    var position by remember(song.id) { mutableLongStateOf(app.player.positionMs) }
+fun SeekBar(songId: String, label: String, positionMs: () -> Long, durationMs: () -> Long, onSeek: (Long) -> Unit) {
+    var position by remember(songId) { mutableLongStateOf(positionMs()) }
     // 拖动时先跟手，松开才真正跳转
-    var dragging by remember(song.id) { mutableStateOf<Float?>(null) }
-    LaunchedEffect(song.id) {
+    var dragging by remember(songId) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(songId) {
         while (true) {
-            position = app.player.positionMs
+            position = positionMs()
             delay(300)
         }
     }
-    val duration = app.player.durationMs.coerceAtLeast(1)
+    val duration = durationMs().coerceAtLeast(1)
     val shown = dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f)
     Slider(
-        shown, { dragging = it }, Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "播放进度" },
+        shown, { dragging = it }, Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = label },
         onValueChangeFinished = {
             dragging?.let {
                 position = (it * duration).toLong()
-                app.player.seekTo(position)
+                onSeek(position)
             }
             dragging = null
         },

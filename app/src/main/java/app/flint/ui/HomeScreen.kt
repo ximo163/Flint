@@ -41,6 +41,7 @@ import app.flint.data.Library
 import app.flint.data.Song
 import app.flint.data.SongQuery
 import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
 
 /** 按设置里选的范围（全部 / 我的 / 公共）得出要查询的音乐库。还没取到时为 null。 */
 @Composable
@@ -79,6 +80,12 @@ fun HomeScreen() {
     }
     val labels = rememberPager("labels") { offset, _ -> if (offset == 0) app.api.labels() else emptyList() }
     val account by app.session.account.collectAsStateWithLifecycle()
+    // 开车时切过的歌，停下来打开应用就能看到
+    val review = rememberPager("review count", pageSize = 1) { offset, _ ->
+        if (offset > 0) return@rememberPager emptyList()
+        app.playLog.flush()
+        listOf(app.api.playStats(System.currentTimeMillis(), ZonedDateTime.now().offset.totalSeconds / 60).review)
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = BottomSpace)) {
         item {
@@ -93,13 +100,14 @@ fun HomeScreen() {
         val hero = played.items.firstOrNull() ?: added.items.firstOrNull()
         if (hero != null) item {
             Hero(hero, if (played.items.isEmpty()) "刚加进来" else "继续听") {
-                app.player.play(played.items.toList().ifEmpty { added.items.toList() })
+                app.player.play(played.items.toList().ifEmpty { added.items.toList() }, 0)
             }
         }
         item {
+            review.items.firstOrNull()?.takeIf { it > 0 }?.let { ReviewCard(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp), Arrangement.spacedBy(8.dp)) {
                 Pill("随便听听", icon = R.drawable.ic_shuffle, bg = T.c.ink, fg = T.c.bg) {
-                    app.act { app.player.play(app.api.songs(SongQuery(libraryIds = ids.orEmpty(), sort = "random"), limit = 100)) }
+                    app.act { app.player.play(app.api.songs(SongQuery(libraryIds = ids.orEmpty(), sort = "random"), limit = 100), random = true) }
                 }
                 labels.items.forEach { Pill("${it.name}  ${it.songCount}") { nav.open(Screen.LabelSongs(it.name)) } }
             }
