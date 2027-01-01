@@ -139,7 +139,7 @@ private fun KindCards(stats: PlayStats, onOpen: (StatsKind) -> Unit) = Column(ve
     val nav = LocalNav.current
     val verdicts by LocalContext.current.app.verdicts.collectAsStateWithLifecycle()
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        listOf(Verdict.Disliked to "你标过的，可以一起删", Verdict.Tired to "你标过的，随机播放时先歇着").forEach { (verdict, hint) ->
+        listOf(Verdict.Disliked to "标过的，可以一起删", Verdict.Tired to "标过的，先歇一阵").forEach { (verdict, hint) ->
             KindCard(verdicts.values.count { it.kind == verdict }.toLong(), verdict.title, hint) { nav.open(Screen.Judged(verdict)) }
         }
     }

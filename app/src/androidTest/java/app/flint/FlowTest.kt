@@ -385,7 +385,7 @@ class FlowTest {
     /** 往下翻，直到它出现在不会被播放栏挡住的地方。 */
     private fun scrollTo(text: String): UiObject2 {
         repeat(8) {
-            find(listOf(By.desc(text)), 2_000)?.let { if (it.visibleBounds.centerY() < device.displayHeight * 0.68) return it }
+            find(listOf(By.desc(text)), 2_000)?.let { if (it.visibleBounds.centerY() < device.displayHeight * 0.79) return it }
             swipe(0.6f, 0.35f)
         }
         error("翻到底也没有「$text」")
